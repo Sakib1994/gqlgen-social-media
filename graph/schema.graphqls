@@ -1,0 +1,56 @@
+# GraphQL schema example
+#
+# https://gqlgen.com/getting-started/
+type User {
+  id: ID!
+  username: String!
+  email: String!
+  createdAt: String!
+  posts: [Post!]!
+  following: [User!]!
+  followers: [User!]!
+}
+
+type Post {
+  id: ID!
+  author: User!
+  content: String!
+  createdAt: String!
+  likesCount: Int!
+  isLiked: Boolean!
+}
+input CreateUserInput {
+  username: String!   # Required
+  email: String!  # Required
+  password: String!  # Required 
+}
+input CreatePostInput {
+  # authorId: ID!   # Required
+  content: String!  # Required
+}
+type AuthPayload {
+  token: String!
+  user: User!
+}
+
+type Query {
+  users: [User!]!
+  user(id: ID!): User
+  userByUsername(username: String!): User
+  postsByAuthor(id: ID!): [Post!]!
+  postsForFollowers(id: ID!): [Post!]!
+  me: User! @auth
+}
+
+type Mutation {
+  createUser(createUserInput: CreateUserInput): User!
+  login(email: String!, password: String!): AuthPayload!
+  createPost(createPostInput: CreatePostInput): Post! @auth
+  followUser(followerId: ID!, followeeId: ID!): Boolean! @auth
+  unfollowUser(followerId: ID!, followeeId: ID!): Boolean! @auth
+  likePost(userId: ID!, postID: ID!): Boolean! @auth
+  unlikePost(userId: ID!, postID: ID!): Boolean! @auth
+}
+
+scalar Time
+directive @auth on FIELD_DEFINITION
