@@ -57,11 +57,11 @@ type ComplexityRoot struct {
 	Mutation struct {
 		CreatePost   func(childComplexity int, createPostInput *model.CreatePostInput) int
 		CreateUser   func(childComplexity int, createUserInput *model.CreateUserInput) int
-		FollowUser   func(childComplexity int, followerID string, followeeID string) int
-		LikePost     func(childComplexity int, userID string, postID string) int
+		FollowUser   func(childComplexity int, followeeID string) int
+		LikePost     func(childComplexity int, postID string) int
 		Login        func(childComplexity int, email string, password string) int
-		UnfollowUser func(childComplexity int, followerID string, followeeID string) int
-		UnlikePost   func(childComplexity int, userID string, postID string) int
+		UnfollowUser func(childComplexity int, followeeID string) int
+		UnlikePost   func(childComplexity int, postID string) int
 	}
 
 	Post struct {
@@ -97,10 +97,10 @@ type MutationResolver interface {
 	CreateUser(ctx context.Context, createUserInput *model.CreateUserInput) (*model.User, error)
 	Login(ctx context.Context, email string, password string) (*model.AuthPayload, error)
 	CreatePost(ctx context.Context, createPostInput *model.CreatePostInput) (*model.Post, error)
-	FollowUser(ctx context.Context, followerID string, followeeID string) (bool, error)
-	UnfollowUser(ctx context.Context, followerID string, followeeID string) (bool, error)
-	LikePost(ctx context.Context, userID string, postID string) (bool, error)
-	UnlikePost(ctx context.Context, userID string, postID string) (bool, error)
+	FollowUser(ctx context.Context, followeeID string) (bool, error)
+	UnfollowUser(ctx context.Context, followeeID string) (bool, error)
+	LikePost(ctx context.Context, postID string) (bool, error)
+	UnlikePost(ctx context.Context, postID string) (bool, error)
 }
 type PostResolver interface {
 	Author(ctx context.Context, obj *model.Post) (*model.User, error)
@@ -181,7 +181,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.complexity.Mutation.FollowUser(childComplexity, args["followerId"].(string), args["followeeId"].(string)), true
+		return e.complexity.Mutation.FollowUser(childComplexity, args["followeeId"].(string)), true
 	case "Mutation.likePost":
 		if e.complexity.Mutation.LikePost == nil {
 			break
@@ -192,7 +192,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.complexity.Mutation.LikePost(childComplexity, args["userId"].(string), args["postID"].(string)), true
+		return e.complexity.Mutation.LikePost(childComplexity, args["postID"].(string)), true
 	case "Mutation.login":
 		if e.complexity.Mutation.Login == nil {
 			break
@@ -214,7 +214,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.complexity.Mutation.UnfollowUser(childComplexity, args["followerId"].(string), args["followeeId"].(string)), true
+		return e.complexity.Mutation.UnfollowUser(childComplexity, args["followeeId"].(string)), true
 	case "Mutation.unlikePost":
 		if e.complexity.Mutation.UnlikePost == nil {
 			break
@@ -225,7 +225,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.complexity.Mutation.UnlikePost(childComplexity, args["userId"].(string), args["postID"].(string)), true
+		return e.complexity.Mutation.UnlikePost(childComplexity, args["postID"].(string)), true
 
 	case "Post.author":
 		if e.complexity.Post.Author == nil {
@@ -515,32 +515,22 @@ func (ec *executionContext) field_Mutation_createUser_args(ctx context.Context, 
 func (ec *executionContext) field_Mutation_followUser_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "followerId", ec.unmarshalNID2string)
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "followeeId", ec.unmarshalNID2string)
 	if err != nil {
 		return nil, err
 	}
-	args["followerId"] = arg0
-	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "followeeId", ec.unmarshalNID2string)
-	if err != nil {
-		return nil, err
-	}
-	args["followeeId"] = arg1
+	args["followeeId"] = arg0
 	return args, nil
 }
 
 func (ec *executionContext) field_Mutation_likePost_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "userId", ec.unmarshalNID2string)
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "postID", ec.unmarshalNID2string)
 	if err != nil {
 		return nil, err
 	}
-	args["userId"] = arg0
-	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "postID", ec.unmarshalNID2string)
-	if err != nil {
-		return nil, err
-	}
-	args["postID"] = arg1
+	args["postID"] = arg0
 	return args, nil
 }
 
@@ -563,32 +553,22 @@ func (ec *executionContext) field_Mutation_login_args(ctx context.Context, rawAr
 func (ec *executionContext) field_Mutation_unfollowUser_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "followerId", ec.unmarshalNID2string)
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "followeeId", ec.unmarshalNID2string)
 	if err != nil {
 		return nil, err
 	}
-	args["followerId"] = arg0
-	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "followeeId", ec.unmarshalNID2string)
-	if err != nil {
-		return nil, err
-	}
-	args["followeeId"] = arg1
+	args["followeeId"] = arg0
 	return args, nil
 }
 
 func (ec *executionContext) field_Mutation_unlikePost_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "userId", ec.unmarshalNID2string)
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "postID", ec.unmarshalNID2string)
 	if err != nil {
 		return nil, err
 	}
-	args["userId"] = arg0
-	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "postID", ec.unmarshalNID2string)
-	if err != nil {
-		return nil, err
-	}
-	args["postID"] = arg1
+	args["postID"] = arg0
 	return args, nil
 }
 
@@ -953,7 +933,7 @@ func (ec *executionContext) _Mutation_followUser(ctx context.Context, field grap
 		ec.fieldContext_Mutation_followUser,
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.resolvers.Mutation().FollowUser(ctx, fc.Args["followerId"].(string), fc.Args["followeeId"].(string))
+			return ec.resolvers.Mutation().FollowUser(ctx, fc.Args["followeeId"].(string))
 		},
 		func(ctx context.Context, next graphql.Resolver) graphql.Resolver {
 			directive0 := next
@@ -1007,7 +987,7 @@ func (ec *executionContext) _Mutation_unfollowUser(ctx context.Context, field gr
 		ec.fieldContext_Mutation_unfollowUser,
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.resolvers.Mutation().UnfollowUser(ctx, fc.Args["followerId"].(string), fc.Args["followeeId"].(string))
+			return ec.resolvers.Mutation().UnfollowUser(ctx, fc.Args["followeeId"].(string))
 		},
 		func(ctx context.Context, next graphql.Resolver) graphql.Resolver {
 			directive0 := next
@@ -1061,7 +1041,7 @@ func (ec *executionContext) _Mutation_likePost(ctx context.Context, field graphq
 		ec.fieldContext_Mutation_likePost,
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.resolvers.Mutation().LikePost(ctx, fc.Args["userId"].(string), fc.Args["postID"].(string))
+			return ec.resolvers.Mutation().LikePost(ctx, fc.Args["postID"].(string))
 		},
 		func(ctx context.Context, next graphql.Resolver) graphql.Resolver {
 			directive0 := next
@@ -1115,7 +1095,7 @@ func (ec *executionContext) _Mutation_unlikePost(ctx context.Context, field grap
 		ec.fieldContext_Mutation_unlikePost,
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.resolvers.Mutation().UnlikePost(ctx, fc.Args["userId"].(string), fc.Args["postID"].(string))
+			return ec.resolvers.Mutation().UnlikePost(ctx, fc.Args["postID"].(string))
 		},
 		func(ctx context.Context, next graphql.Resolver) graphql.Resolver {
 			directive0 := next

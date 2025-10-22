@@ -50,6 +50,7 @@ func postToModel(p db.Post) *model.Post {
 	return &model.Post{
 		ID:        strconv.Itoa(int(p.ID)),
 		Content:   p.Content,
+		AuthorId:  int(p.AuthorID),
 		CreatedAt: p.CreatedAt.Time.Format(time.RFC3339),
 	}
 }

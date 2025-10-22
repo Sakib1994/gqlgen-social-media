@@ -7,6 +7,7 @@ package graph
 import (
 	"context"
 	"fmt"
+	"log"
 	"strconv"
 	"time"
 
@@ -75,7 +76,7 @@ func (r *mutationResolver) CreatePost(ctx context.Context, createPostInput *mode
 }
 
 // FollowUser is the resolver for the followUser field.
-func (r *mutationResolver) FollowUser(ctx context.Context, followerID string, followeeID string) (bool, error) {
+func (r *mutationResolver) FollowUser(ctx context.Context, followeeID string) (bool, error) {
 	followerIDAuth, ok := ctx.Value(middleware.UserIDKey).(int64)
 	if !ok {
 		return false, fmt.Errorf("unauthorized")
@@ -90,7 +91,7 @@ func (r *mutationResolver) FollowUser(ctx context.Context, followerID string, fo
 }
 
 // UnfollowUser is the resolver for the unfollowUser field.
-func (r *mutationResolver) UnfollowUser(ctx context.Context, followerID string, followeeID string) (bool, error) {
+func (r *mutationResolver) UnfollowUser(ctx context.Context, followeeID string) (bool, error) {
 	followerIDAuth, ok := ctx.Value(middleware.UserIDKey).(int64)
 	if !ok {
 		return false, fmt.Errorf("unauthorized")
@@ -105,7 +106,7 @@ func (r *mutationResolver) UnfollowUser(ctx context.Context, followerID string, 
 }
 
 // LikePost is the resolver for the likePost field.
-func (r *mutationResolver) LikePost(ctx context.Context, userID string, postID string) (bool, error) {
+func (r *mutationResolver) LikePost(ctx context.Context, postID string) (bool, error) {
 	userIDAuth, ok := ctx.Value(middleware.UserIDKey).(int64)
 	if !ok {
 		return false, fmt.Errorf("unauthorized")
@@ -120,7 +121,7 @@ func (r *mutationResolver) LikePost(ctx context.Context, userID string, postID s
 }
 
 // UnlikePost is the resolver for the unlikePost field.
-func (r *mutationResolver) UnlikePost(ctx context.Context, userID string, postID string) (bool, error) {
+func (r *mutationResolver) UnlikePost(ctx context.Context, postID string) (bool, error) {
 	userIDAuth, ok := ctx.Value(middleware.UserIDKey).(int64)
 	if !ok {
 		return false, fmt.Errorf("unauthorized")
@@ -136,7 +137,6 @@ func (r *mutationResolver) UnlikePost(ctx context.Context, userID string, postID
 
 // Author is the resolver for the author field.
 func (r *postResolver) Author(ctx context.Context, obj *model.Post) (*model.User, error) {
-	// idNumber, _ := strconv.Atoi(id)
 	user, err := r.db.GetUserByID(ctx, int64(obj.AuthorId))
 	if err != nil {
 		graphql.AddErrorf(ctx, "Error %v", err)
@@ -154,7 +154,17 @@ func (r *postResolver) LikesCount(ctx context.Context, obj *model.Post) (int32, 
 
 // IsLiked is the resolver for the isLiked field.
 func (r *postResolver) IsLiked(ctx context.Context, obj *model.Post) (bool, error) {
-	panic(fmt.Errorf("not implemented: IsLiked - isLiked"))
+	userID, ok := ctx.Value(middleware.UserIDKey).(int64)
+	postId, _ := strconv.ParseInt(obj.ID, 10, 64)
+	if !ok {
+		return false, nil // Not logged in, so not liked
+	}
+	liked, _ := r.db.IsLikedByUser(ctx, db.IsLikedByUserParams{
+		UserID: userID,
+		PostID: postId,
+	})
+	log.Println(postId)
+	return liked != 0, nil
 }
 
 // Users is the resolver for the users field.
@@ -202,8 +212,8 @@ func (r *queryResolver) PostsByAuthor(ctx context.Context, id string) ([]*model.
 
 // PostsForFollowers is the resolver for the postsForFollowers field.
 func (r *queryResolver) PostsForFollowers(ctx context.Context, id string) ([]*model.Post, error) {
-	idNumber, _ := strconv.Atoi(id)
-	posts, err := r.db.ListPostsForFollowers(ctx, int64(idNumber))
+	idNumber, _ := strconv.ParseInt(id, 10, 64)
+	posts, err := r.db.ListPostsForFollowers(ctx, idNumber)
 	if err != nil {
 		return nil, err
 	}

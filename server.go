@@ -15,6 +15,8 @@ import (
 	"github.com/99designs/gqlgen/graphql/playground"
 	"github.com/Sakib1994/gqlgen-social-media/graph"
 	"github.com/Sakib1994/gqlgen-social-media/middleware"
+	"github.com/go-chi/chi"
+	"github.com/rs/cors"
 	"github.com/vektah/gqlparser/v2/ast"
 
 	"github.com/Sakib1994/gqlgen-social-media/db"
@@ -55,10 +57,20 @@ func main() {
 	srv.Use(extension.AutomaticPersistedQuery{
 		Cache: lru.New[string](100),
 	})
+	router := chi.NewRouter()
 
-	http.Handle("/", playground.Handler("GraphQL playground", "/query"))
-	http.Handle("/query", middleware.AuthMiddleware(queries)(srv))
+	// Add CORS middleware around every request
+	// See https://github.com/rs/cors for full option listing
+	router.Use(cors.New(cors.Options{
+		AllowedOrigins:   []string{"http://localhost:8080", "http://localhost:5173"},
+		AllowCredentials: true,
+		Debug:            true,
+		AllowedHeaders:   []string{"authorization", "content-type"},
+	}).Handler)
+
+	router.Handle("/", playground.Handler("GraphQL playground", "/query"))
+	router.Handle("/query", middleware.AuthMiddleware(queries)(srv))
 
 	log.Printf("connect to http://localhost:%s/ for GraphQL playground", port)
-	log.Fatal(http.ListenAndServe(":"+port, nil))
+	log.Fatal(http.ListenAndServe(":"+port, router))
 }

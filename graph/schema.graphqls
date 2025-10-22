@@ -46,10 +46,10 @@ type Mutation {
   createUser(createUserInput: CreateUserInput): User!
   login(email: String!, password: String!): AuthPayload!
   createPost(createPostInput: CreatePostInput): Post! @auth
-  followUser(followerId: ID!, followeeId: ID!): Boolean! @auth
-  unfollowUser(followerId: ID!, followeeId: ID!): Boolean! @auth
-  likePost(userId: ID!, postID: ID!): Boolean! @auth
-  unlikePost(userId: ID!, postID: ID!): Boolean! @auth
+  followUser(followeeId: ID!): Boolean! @auth
+  unfollowUser(followeeId: ID!): Boolean! @auth
+  likePost(postID: ID!): Boolean! @auth
+  unlikePost(postID: ID!): Boolean! @auth
 }
 
 scalar Time
