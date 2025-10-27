@@ -19,6 +19,22 @@ type Post {
   likesCount: Int!
   isLiked: Boolean!
 }
+
+type PostEdge {
+  node: Post!
+  cursor: Cursor!
+}
+
+type PageInfo {
+  hasNextPage: Boolean!
+  endCursor: Cursor
+}
+
+type PostConnection {
+  edges: [PostEdge!]!
+  pageInfo: PageInfo!
+}
+
 input CreateUserInput {
   username: String!   # Required
   email: String!  # Required
@@ -38,7 +54,11 @@ type Query {
   user(id: ID!): User
   userByUsername(username: String!): User
   postsByAuthor(id: ID!): [Post!]!
-  postsForFollowers(id: ID!): [Post!]!
+  postsForFollowers(
+    id: ID!          # whose timeline we are reading
+    first: Int!      # page size (max 50 in resolver)
+    after: String    # optional cursor
+  ): PostConnection!
   me: User! @auth
 }
 
@@ -53,4 +73,5 @@ type Mutation {
 }
 
 scalar Time
+scalar Cursor
 directive @auth on FIELD_DEFINITION

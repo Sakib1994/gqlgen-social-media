@@ -17,8 +17,7 @@ type Post struct {
 	IsLiked    bool   `json:"isLiked"`
 }
 
-type Query struct {
-}
+type Query struct {}
 
 type User struct {
 	ID        string  `json:"id"`
@@ -29,12 +28,5 @@ type User struct {
 	Following []*User `json:"following"`
 	Followers []*User `json:"followers"`
 }
-
-func (r *postResolver) Author(ctx context.Context, obj *model.Post) (*model.User, error) {
-	panic(fmt.Errorf("not implemented: Author - author"))
-}
-func (r *Resolver) Post() PostResolver { return &postResolver{r} }
-type postResolver struct{ *Resolver }
-func (r *postResolver) User(ctx context.Context, obj *model.Post) (*model.User, error) {
-	return &model.User{ID: obj.Author.ID, Email: obj.Author.Email}, nil
-}
+go tool gqlgen gen
+go tool sqlc generate

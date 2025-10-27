@@ -8,6 +8,7 @@ package db
 import (
 	"context"
 	"database/sql"
+	"time"
 )
 
 const createPost = `-- name: CreatePost :one
@@ -38,6 +39,72 @@ func (q *Queries) CreatePost(ctx context.Context, arg CreatePostParams) (CreateP
 	return i, err
 }
 
+const cursorListPostsForFollower = `-- name: CursorListPostsForFollower :many
+SELECT p.id, p.author_id, p.content, p.created_at,
+       (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS likes_count,
+       EXISTS(SELECT 1 FROM likes l WHERE l.post_id = p.id AND l.user_id = ?) AS is_liked
+FROM posts p
+JOIN follows f ON f.followee_id = p.author_id
+WHERE f.follower_id = ?
+  AND p.created_at < ?
+  AND p.id < ?
+ORDER BY p.created_at DESC, p.id DESC
+LIMIT ?
+`
+
+type CursorListPostsForFollowerParams struct {
+	UserID     int64
+	FollowerID int64
+	CreatedAt  sql.NullTime
+	ID         int64
+	Limit      int64
+}
+
+type CursorListPostsForFollowerRow struct {
+	ID         int64
+	AuthorID   int64
+	Content    string
+	CreatedAt  sql.NullTime
+	LikesCount int64
+	IsLiked    int64
+}
+
+func (q *Queries) CursorListPostsForFollower(ctx context.Context, arg CursorListPostsForFollowerParams) ([]CursorListPostsForFollowerRow, error) {
+	rows, err := q.db.QueryContext(ctx, cursorListPostsForFollower,
+		arg.UserID,
+		arg.FollowerID,
+		arg.CreatedAt.Time.Format(time.RFC3339),
+		arg.ID,
+		arg.Limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CursorListPostsForFollowerRow
+	for rows.Next() {
+		var i CursorListPostsForFollowerRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AuthorID,
+			&i.Content,
+			&i.CreatedAt,
+			&i.LikesCount,
+			&i.IsLiked,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getPostByID = `-- name: GetPostByID :one
 SELECT id, author_id, content, created_at FROM posts WHERE id = ?
 `
@@ -64,43 +131,6 @@ ORDER BY p.created_at DESC
 
 func (q *Queries) ListPostsByAuthor(ctx context.Context, id int64) ([]Post, error) {
 	rows, err := q.db.QueryContext(ctx, listPostsByAuthor, id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Post
-	for rows.Next() {
-		var i Post
-		if err := rows.Scan(
-			&i.ID,
-			&i.AuthorID,
-			&i.Content,
-			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPostsForFollowers = `-- name: ListPostsForFollowers :many
-SELECT DISTINCT p.id, p.author_id, p.content, p.created_at
-FROM posts p
-JOIN follows f ON p.author_id = f.followee_id
-JOIN users u ON f.follower_id = u.id
-WHERE u.id = ?
-ORDER BY p.created_at DESC
-`
-
-func (q *Queries) ListPostsForFollowers(ctx context.Context, id int64) ([]Post, error) {
-	rows, err := q.db.QueryContext(ctx, listPostsForFollowers, id)
 	if err != nil {
 		return nil, err
 	}
