@@ -1,6 +1,9 @@
 package graph
 
 import (
+	"encoding/base64"
+	"errors"
+	"fmt"
 	"strconv"
 	"time"
 
@@ -61,4 +64,23 @@ func postsToModels(posts []db.Post) []*model.Post {
 		result[i] = postToModel(db.Post{ID: p.ID, Content: p.Content, AuthorID: p.AuthorID, CreatedAt: p.CreatedAt})
 	}
 	return result
+}
+
+// ---------- helpers ----------
+func encodeCursor(t time.Time, id int64) string {
+	return base64.StdEncoding.EncodeToString(
+		[]byte(fmt.Sprintf("post:%d:%d", t.UnixMilli(), id)),
+	)
+}
+
+func decodeCursor(s string) (time.Time, int64, error) {
+	b, err := base64.StdEncoding.DecodeString(s)
+	if err != nil {
+		return time.Time{}, 0, err
+	}
+	var tms, id int64
+	if _, err := fmt.Sscanf(string(b), "post:%d:%d", &tms, &id); err != nil {
+		return time.Time{}, 0, errors.New("malformed cursor")
+	}
+	return time.UnixMilli(tms), id, nil
 }

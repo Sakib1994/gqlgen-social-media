@@ -7,8 +7,6 @@ package db
 import (
 	"context"
 	"database/sql"
-
-	_ "github.com/mattn/go-sqlite3"
 )
 
 type DBTX interface {
@@ -30,13 +28,4 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
 		db: tx,
 	}
-}
-
-// OpenDB for convenience
-func OpenDB(dsn string) *sql.DB {
-	db, err := sql.Open("sqlite3", dsn)
-	if err != nil {
-		panic(err)
-	}
-	return db
 }

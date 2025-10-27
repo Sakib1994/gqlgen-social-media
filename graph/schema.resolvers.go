@@ -6,8 +6,9 @@ package graph
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
-	"log"
 	"strconv"
 	"time"
 
@@ -145,28 +146,6 @@ func (r *postResolver) Author(ctx context.Context, obj *model.Post) (*model.User
 	return userToModel(user), nil
 }
 
-// LikesCount is the resolver for the likesCount field.
-func (r *postResolver) LikesCount(ctx context.Context, obj *model.Post) (int32, error) {
-	idNumber, _ := strconv.ParseInt(obj.ID, 10, 64)
-	count, err := r.db.CountLikesForPost(ctx, idNumber)
-	return int32(count), err
-}
-
-// IsLiked is the resolver for the isLiked field.
-func (r *postResolver) IsLiked(ctx context.Context, obj *model.Post) (bool, error) {
-	userID, ok := ctx.Value(middleware.UserIDKey).(int64)
-	postId, _ := strconv.ParseInt(obj.ID, 10, 64)
-	if !ok {
-		return false, nil // Not logged in, so not liked
-	}
-	liked, _ := r.db.IsLikedByUser(ctx, db.IsLikedByUserParams{
-		UserID: userID,
-		PostID: postId,
-	})
-	log.Println(postId)
-	return liked != 0, nil
-}
-
 // Users is the resolver for the users field.
 func (r *queryResolver) Users(ctx context.Context) ([]*model.User, error) {
 	users, err := r.db.ListUsers(ctx)
@@ -211,14 +190,80 @@ func (r *queryResolver) PostsByAuthor(ctx context.Context, id string) ([]*model.
 }
 
 // PostsForFollowers is the resolver for the postsForFollowers field.
-func (r *queryResolver) PostsForFollowers(ctx context.Context, id string) ([]*model.Post, error) {
+func (r *queryResolver) PostsForFollowers(ctx context.Context, id string, first int32, after *string) (*model.PostConnection, error) {
 	idNumber, _ := strconv.ParseInt(id, 10, 64)
-	posts, err := r.db.ListPostsForFollowers(ctx, idNumber)
-	if err != nil {
-		return nil, err
+	const hardLimit = 50
+	if first <= 0 || first > hardLimit {
+		return nil, errors.New("first must be 1-50")
 	}
-	var gqlPosts []*model.Post = postsToModels(posts)
-	return gqlPosts, nil
+
+	// 1. decode cursor (if any)
+	var afterTime time.Time
+	var afterID int64
+	var posts []db.CursorListPostsForFollowerRow
+	var err error
+	if after != nil && *after != "" {
+		t, id, err := decodeCursor(*after)
+		if err != nil {
+			return nil, fmt.Errorf("invalid cursor: %w", err)
+		}
+		afterTime, afterID = t, id
+		postsParams := db.CursorListPostsForFollowerParams{
+			UserID:     idNumber,
+			FollowerID: idNumber,
+			CreatedAt:  sql.NullTime{Time: afterTime},
+			ID:         afterID,
+			Limit:      int64(first + 1),
+		}
+
+		// 2. SQL: fetch one extra to know hasNextPage
+		posts, err = r.db.CursorListPostsForFollower(ctx, postsParams)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		postsParams := db.ListPostsForFollowerParams{
+			FollowerID: idNumber,
+			Limit:      int64(first + 1),
+		}
+		// 2. SQL: fetch one extra to know hasNextPage
+		posts, err = r.db.ListPostsForFollower(ctx, postsParams)
+		if err != nil {
+			return nil, err
+		}
+	}
+	var edges []*model.PostEdge
+	for _, post := range posts {
+		edges = append(edges, &model.PostEdge{
+			Node: &model.Post{
+				ID:         strconv.Itoa(int(post.ID)),
+				Content:    post.Content,
+				AuthorId:   int(post.AuthorID),
+				CreatedAt:  post.CreatedAt.Time.Format(time.RFC3339),
+				IsLiked:    post.IsLiked != 0,
+				LikesCount: int32(post.LikesCount),
+			},
+			Cursor: encodeCursor(post.CreatedAt.Time, post.ID),
+		})
+	}
+	// 3. build connection
+	hasNext := len(edges) > int(first)
+	if hasNext {
+		edges = edges[:first] // drop the extra row
+	}
+	var endCursor *string
+	if len(edges) > 0 {
+		c := edges[len(edges)-1].Cursor
+		endCursor = &c
+	}
+
+	return &model.PostConnection{
+		Edges: edges,
+		PageInfo: &model.PageInfo{
+			HasNextPage: hasNext,
+			EndCursor:   endCursor,
+		},
+	}, nil
 }
 
 // Me is the resolver for the me field.
@@ -251,3 +296,29 @@ func (r *Resolver) Query() QueryResolver { return &queryResolver{r} }
 type mutationResolver struct{ *Resolver }
 type postResolver struct{ *Resolver }
 type queryResolver struct{ *Resolver }
+
+// !!! WARNING !!!
+// The code below was going to be deleted when updating resolvers. It has been copied here so you have
+// one last chance to move it out of harms way if you want. There are two reasons this happens:
+//  - When renaming or deleting a resolver the old code will be put in here. You can safely delete
+//    it when you're done.
+//  - You have helper methods in this file. Move them out to keep these resolver files clean.
+/*
+	func (r *postResolver) LikesCount(ctx context.Context, obj *model.Post) (int32, error) {
+	idNumber, _ := strconv.ParseInt(obj.ID, 10, 64)
+	count, err := r.db.CountLikesForPost(ctx, idNumber)
+	return int32(count), err
+}
+func (r *postResolver) IsLiked(ctx context.Context, obj *model.Post) (bool, error) {
+	userID, ok := ctx.Value(middleware.UserIDKey).(int64)
+	postId, _ := strconv.ParseInt(obj.ID, 10, 64)
+	if !ok {
+		return false, nil // Not logged in, so not liked
+	}
+	liked, _ := r.db.IsLikedByUser(ctx, db.IsLikedByUserParams{
+		UserID: userID,
+		PostID: postId,
+	})
+	return liked != 0, nil
+}
+*/

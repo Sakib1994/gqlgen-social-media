@@ -154,8 +154,4 @@ models:
     fields:
       author:
         resolver: true
-      likesCount:
-        resolver: true
-      isLiked:
-        resolver: true
   
